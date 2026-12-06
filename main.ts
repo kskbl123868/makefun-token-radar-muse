@@ -57,13 +57,13 @@ if (issue !== null) {
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'board.json'), `${JSON.stringify({ rows: board })}\n`);
 
-/** Copy one directory's regular files into `to`, skipping names that start with a dot. */
-function copyFiles(from: string, to: string): string[] {
+/** Copy one directory's regular files into `to`, skipping names that start with a dot (and any name in `exclude`). */
+function copyFiles(from: string, to: string, exclude: ReadonlySet<string> = new Set()): string[] {
   if (!existsSync(from)) return [];
   mkdirSync(to, { recursive: true });
   const copied: string[] = [];
   for (const name of readdirSync(from)) {
-    if (name.startsWith('.')) continue;
+    if (name.startsWith('.') || exclude.has(name)) continue;
     const path = join(from, name);
     if (!statSync(path).isFile()) continue;
     copyFileSync(path, join(to, name));
@@ -72,7 +72,9 @@ function copyFiles(from: string, to: string): string[] {
   return copied;
 }
 
-const dashFiles = copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
+// z-data.js is generated, never copied: the grader runs this from a read-only
+// /bot, and a copied file keeps mode 0444, so the fresh write below would fail EACCES.
+const dashFiles = copyFiles(join(here, 'dashboard'), join(out, 'dashboard'), new Set(['z-data.js']));
 // The dashboard's data is generated, never hand-kept: it is written after
 // the copy so the output always carries the board this run scored.
 writeFileSync(join(out, 'dashboard', 'z-data.js'), dataScript(radar));
